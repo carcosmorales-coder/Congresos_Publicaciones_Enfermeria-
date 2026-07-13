@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Asistencia y Certificaciones - Enfermería</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f4f6f8;
+    margin: 0;
+    padding: 0;
+    color: #1a1a1a;
+  }
+  header {
+    background: #0b5b6d;
+    color: white;
+    padding: 16px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  header h1 { font-size: 18px; margin: 0; }
+  header button {
+    background: #ffffff22;
+    border: 1px solid white;
+    color: white;
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .container {
+    max-width: 720px;
+    margin: 24px auto;
+    padding: 0 16px;
+  }
+  .card {
+    background: white;
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  h2 { font-size: 16px; margin-top: 0; color: #0b5b6d; }
+  input, select {
+    width: 100%;
+    padding: 10px;
+    margin: 6px 0 14px 0;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    font-size: 14px;
+  }
+  label { font-size: 13px; font-weight: 600; color: #444; }
+  button.primary {
+    background: #0b5b6d;
+    color: white;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    margin-right: 8px;
+  }
+  button.secondary {
+    background: #eee;
+    color: #333;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .tab {
+    padding: 8px 14px;
+    border-radius: 6px;
+    background: #e8edf0;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .tab.active { background: #0b5b6d; color: white; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eee; }
+  th { color: #666; font-size: 12px; text-transform: uppercase; }
+  .msg { font-size: 13px; padding: 8px 0; }
+  .msg.error { color: #b00020; }
+  .msg.ok { color: #0b7a3d; }
+  .hidden { display: none !important; }
+  .small { font-size: 12px; color: #777; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; }
+  .pill.admin { background: #ffe3b3; color: #7a4b00; }
+  .pill.enfermero { background: #d9edf7; color: #0b5b6d; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🩺 Asistencia y Certificaciones - Enfermería</h1>
+  <button id="btnLogout" class="hidden">Cerrar sesión</button>
+</header>
+
+<div class="container">
+
+  <!-- AUTH -->
+  <div id="authSection" class="card">
+    <div id="loginForm">
+      <h2>Iniciar sesión</h2>
+      <label>Correo</label>
+      <input type="email" id="loginEmail" placeholder="tucorreo@ejemplo.com">
+      <label>Contraseña</label>
+      <input type="password" id="loginPassword">
+      <button class="primary" id="btnLogin">Ingresar</button>
+      <button class="secondary" id="btnShowRegister">Crear cuenta</button>
+      <div id="loginMsg" class="msg"></div>
+    </div>
+
+    <div id="registerForm" class="hidden">
+      <h2>Crear cuenta</h2>
+      <label>Nombre completo</label>
+      <input type="text" id="regNombre" placeholder="Nombre y apellido">
+      <label>Cargo</label>
+      <input type="text" id="regCargo" placeholder="Ej: Enfermero(a) UCI">
+      <label>Correo</label>
+      <input type="email" id="regEmail">
+      <label>Contraseña</label>
+      <input type="password" id="regPassword">
+      <button class="primary" id="btnRegister">Registrarme</button>
+      <button class="secondary" id="btnShowLogin">Ya tengo cuenta</button>
+      <div id="registerMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div id="appSection" class="hidden">
+    <div class="card">
+      <span id="welcomeMsg"></span>
+      <span id="rolPill"></span>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" data-tab="asistencia">Mi asistencia</div>
+      <div class="tab" data-tab="certificaciones">Mis certificaciones</div>
+      <div class="tab hidden" id="tabAdminBtn" data-tab="admin">Panel administrador</div>
+    </div>
+
+    <!-- MI ASISTENCIA -->
+    <div id="tab-asistencia" class="tab-content">
+      <div class="card">
+        <h2>Marcar asistencia de hoy</h2>
+        <button class="primary" id="btnEntrada">Marcar entrada</button>
+        <button class="secondary" id="btnSalida">Marcar salida</button>
+        <div id="asistenciaMsg" class="msg"></div>
+      </div>
+      <div class="card">
+        <h2>Mis últimos registros</h2>
+        <table>
+          <thead><tr><th>Fecha</th><th>Entrada</th><th>Salida</th></tr></thead>
+          <tbody id="misAsistenciasBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- MIS CERTIFICACIONES -->
+    <div id="tab-certificaciones" class="tab-content hidden">
+      <div class="card">
+        <h2>Agregar certificación</h2>
+        <label>Nombre de la certificación</label>
+        <input type="text" id="certNombre" placeholder="Ej: RCP Básico">
+        <label>Fecha de obtención</label>
+        <input type="date" id="certFechaObtencion">
+        <label>Fecha de vencimiento</label>
+        <input type="date" id="certFechaVencimiento">
+        <label>Archivo (PDF o imagen)</label>
+        <input type="file" id="certArchivo" accept=".pdf,image/*">
+        <button class="primary" id="btnSubirCert">Guardar certificación</button>
+        <div id="certMsg" class="msg"></div>
+      </div>
+      <div class="card">
+        <h2>Mis certificaciones</h2>
+        <table>
+          <thead><tr><th>Certificación</th><th>Obtención</th><th>Vence</th><th>Archivo</th></tr></thead>
+          <tbody id="misCertBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PANEL ADMIN -->
+    <div id="tab-admin" class="tab-content hidden">
+      <div class="card">
+        <h2>Todos los enfermeros</h2>
+        <table>
+          <thead><tr><th>Nombre</th><th>Cargo</th><th>Rol</th></tr></thead>
+          <tbody id="adminProfilesBody"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2>Todas las asistencias</h2>
+        <table>
+          <thead><tr><th>Enfermero</th><th>Fecha</th><th>Entrada</th><th>Salida</th></tr></thead>
+          <tbody id="adminAsistenciasBody"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2>Todas las certificaciones</h2>
+        <table>
+          <thead><tr><th>Enfermero</th><th>Certificación</th><th>Vence</th><th>Archivo</th></tr></thead>
+          <tbody id="adminCertBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ======= CONFIGURACIÓN: reemplaza con tus propios datos de Supabase =======
+const SUPABASE_URL = "https://vectcljfhrhtxtqtxxbh.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_wXz7HAu0T_rNGDm-SyMYlw_C93tUfxy";
+// ============================================================================
+
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let currentUser = null;
+let currentProfile = null;
+
+// --- Elementos ---
+const authSection = document.getElementById('authSection');
+const appSection = document.getElementById('appSection');
+const btnLogout = document.getElementById('btnLogout');
+
+// --- Cambiar entre login / registro ---
+document.getElementById('btnShowRegister').onclick = () => {
+  document.getElementById('loginForm').classList.add('hidden');
+  document.getElementById('registerForm').classList.remove('hidden');
+};
+document.getElementById('btnShowLogin').onclick = () => {
+  document.getElementById('registerForm').classList.add('hidden');
+  document.getElementById('loginForm').classList.remove('hidden');
+};
+
+// --- Registro ---
+document.getElementById('btnRegister').onclick = async () => {
+  const nombre = document.getElementById('regNombre').value.trim();
+  const cargo = document.getElementById('regCargo').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+  const password = document.getElementById('regPassword').value;
+  const msg = document.getElementById('registerMsg');
+  msg.textContent = '';
+
+  if (!nombre || !email || !password) {
+    msg.textContent = 'Por favor completa nombre, correo y contraseña.';
+    msg.className = 'msg error';
+    return;
+  }
+
+  const { data, error } = await supabase.auth.signUp({ email, password });
+  if (error) {
+    msg.textContent = error.message;
+    msg.className = 'msg error';
+    return;
+  }
+
+  // Crear el perfil asociado
+  if (data.user) {
+    const { error: profileError } = await supabase.from('profiles').insert({
+      id: data.user.id,
+      nombre_completo: nombre,
+      cargo: cargo,
+      rol: 'enfermero'
+    });
+    if (profileError) {
+      msg.textContent = 'Cuenta creada, pero hubo un problema con el perfil: ' + profileError.message;
+      msg.className = 'msg error';
+      return;
+    }
+  }
+
+  msg.textContent = 'Cuenta creada. Ahora puedes iniciar sesión.';
+  msg.className = 'msg ok';
+};
+
+// --- Login ---
+document.getElementById('btnLogin').onclick = async () => {
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const msg = document.getElementById('loginMsg');
+  msg.textContent = '';
+
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) {
+    msg.textContent = error.message;
+    msg.className = 'msg error';
+    return;
+  }
+  await loadSession();
+};
+
+// --- Logout ---
+btnLogout.onclick = async () => {
+  await supabase.auth.signOut();
+  currentUser = null;
+  currentProfile = null;
+  appSection.classList.add('hidden');
+  authSection.classList.remove('hidden');
+  btnLogout.classList.add('hidden');
+};
+
+// --- Cargar sesión existente al abrir la página ---
+async function loadSession() {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return;
+  currentUser = user;
+
+  const { data: profile, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', user.id)
+    .single();
+
+  if (error || !profile) {
+    // Usuario autenticado pero sin perfil (caso raro) -> lo dejamos en login
+    return;
+  }
+  currentProfile = profile;
+
+  authSection.classList.add('hidden');
+  appSection.classList.remove('hidden');
+  btnLogout.classList.remove('hidden');
+
+  document.getElementById('welcomeMsg').textContent = `Hola, ${profile.nombre_completo}. `;
+  const pill = document.getElementById('rolPill');
+  pill.textContent = profile.rol === 'admin' ? 'Administrador' : 'Enfermero(a)';
+  pill.className = 'pill ' + (profile.rol === 'admin' ? 'admin' : 'enfermero');
+
+  if (profile.rol === 'admin') {
+    document.getElementById('tabAdminBtn').classList.remove('hidden');
+  }
+
+  cargarMisAsistencias();
+  cargarMisCertificaciones();
+}
+
+// --- Tabs ---
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+    tab.classList.add('active');
+    document.getElementById('tab-' + tab.dataset.tab).classList.remove('hidden');
+    if (tab.dataset.tab === 'admin') cargarPanelAdmin();
+  };
+});
+
+// --- Marcar asistencia ---
+document.getElementById('btnEntrada').onclick = async () => marcarAsistencia('entrada');
+document.getElementById('btnSalida').onclick = async () => marcarAsistencia('salida');
+
+async function marcarAsistencia(tipo) {
+  const msg = document.getElementById('asistenciaMsg');
+  const hoy = new Date().toISOString().split('T')[0];
+  const horaActual = new Date().toTimeString().split(' ')[0];
+
+  // Buscar si ya existe un registro de hoy
+  const { data: existentes } = await supabase
+    .from('asistencias')
+    .select('*')
+    .eq('enfermero_id', currentUser.id)
+    .eq('fecha', hoy);
+
+  if (tipo === 'entrada') {
+    if (existentes && existentes.length > 0) {
+      msg.textContent = 'Ya marcaste tu entrada hoy.';
+      msg.className = 'msg error';
+      return;
+    }
+    const { error } = await supabase.from('asistencias').insert({
+      enfermero_id: currentUser.id,
+      fecha: hoy,
+      hora_entrada: horaActual
+    });
+    if (error) { msg.textContent = error.message; msg.className = 'msg error'; return; }
+    msg.textContent = 'Entrada registrada correctamente.';
+    msg.className = 'msg ok';
+  } else {
+    if (!existentes || existentes.length === 0) {
+      msg.textContent = 'Primero debes marcar tu entrada.';
+      msg.className = 'msg error';
+      return;
+    }
+    const { error } = await supabase
+      .from('asistencias')
+      .update({ hora_salida: horaActual })
+      .eq('id', existentes[0].id);
+    if (error) { msg.textContent = error.message; msg.className = 'msg error'; return; }
+    msg.textContent = 'Salida registrada correctamente.';
+    msg.className = 'msg ok';
+  }
+  cargarMisAsistencias();
+}
+
+async function cargarMisAsistencias() {
+  const { data } = await supabase
+    .from('asistencias')
+    .select('*')
+    .eq('enfermero_id', currentUser.id)
+    .order('fecha', { ascending: false })
+    .limit(10);
+
+  const body = document.getElementById('misAsistenciasBody');
+  body.innerHTML = '';
+  (data || []).forEach(r => {
+    body.innerHTML += `<tr><td>${r.fecha}</td><td>${r.hora_entrada || '-'}</td><td>${r.hora_salida || '-'}</td></tr>`;
+  });
+}
+
+// --- Certificaciones ---
+document.getElementById('btnSubirCert').onclick = async () => {
+  const msg = document.getElementById('certMsg');
+  const nombre = document.getElementById('certNombre').value.trim();
+  const fechaObt = document.getElementById('certFechaObtencion').value;
+  const fechaVenc = document.getElementById('certFechaVencimiento').value;
+  const archivo = document.getElementById('certArchivo').files[0];
+
+  if (!nombre) {
+    msg.textContent = 'El nombre de la certificación es obligatorio.';
+    msg.className = 'msg error';
+    return;
+  }
+
+  let archivoUrl = null;
+
+  if (archivo) {
+    const path = `${currentUser.id}/${Date.now()}_${archivo.name}`;
+    const { error: uploadError } = await supabase.storage
+      .from('certificados')
+      .upload(path, archivo);
+
+    if (uploadError) {
+      msg.textContent = 'Error subiendo archivo: ' + uploadError.message;
+      msg.className = 'msg error';
+      return;
+    }
+    const { data: publicUrlData } = supabase.storage.from('certificados').getPublicUrl(path);
+    archivoUrl = publicUrlData.publicUrl;
+  }
+
+  const { error } = await supabase.from('certificaciones').insert({
+    enfermero_id: currentUser.id,
+    nombre_certificacion: nombre,
+    fecha_obtencion: fechaObt || null,
+    fecha_vencimiento: fechaVenc || null,
+    archivo_url: archivoUrl
+  });
+
+  if (error) {
+    msg.textContent = error.message;
+    msg.className = 'msg error';
+    return;
+  }
+
+  msg.textContent = 'Certificación guardada correctamente.';
+  msg.className = 'msg ok';
+  document.getElementById('certNombre').value = '';
+  document.getElementById('certFechaObtencion').value = '';
+  document.getElementById('certFechaVencimiento').value = '';
+  document.getElementById('certArchivo').value = '';
+  cargarMisCertificaciones();
+};
+
+async function cargarMisCertificaciones() {
+  const { data } = await supabase
+    .from('certificaciones')
+    .select('*')
+    .eq('enfermero_id', currentUser.id)
+    .order('fecha_vencimiento', { ascending: true });
+
+  const body = document.getElementById('misCertBody');
+  body.innerHTML = '';
+  (data || []).forEach(r => {
+    const link = r.archivo_url ? `<a href="${r.archivo_url}" target="_blank">Ver</a>` : '-';
+    body.innerHTML += `<tr><td>${r.nombre_certificacion}</td><td>${r.fecha_obtencion || '-'}</td><td>${r.fecha_vencimiento || '-'}</td><td>${link}</td></tr>`;
+  });
+}
+
+// --- Panel Admin ---
+async function cargarPanelAdmin() {
+  // Perfiles
+  const { data: profiles } = await supabase.from('profiles').select('*');
+  const profilesBody = document.getElementById('adminProfilesBody');
+  profilesBody.innerHTML = '';
+  (profiles || []).forEach(p => {
+    profilesBody.innerHTML += `<tr><td>${p.nombre_completo}</td><td>${p.cargo || '-'}</td><td>${p.rol}</td></tr>`;
+  });
+
+  // Mapa id -> nombre para mostrar en las otras tablas
+  const nombreMap = {};
+  (profiles || []).forEach(p => nombreMap[p.id] = p.nombre_completo);
+
+  // Asistencias
+  const { data: asistencias } = await supabase
+    .from('asistencias')
+    .select('*')
+    .order('fecha', { ascending: false })
+    .limit(50);
+  const asistBody = document.getElementById('adminAsistenciasBody');
+  asistBody.innerHTML = '';
+  (asistencias || []).forEach(a => {
+    asistBody.innerHTML += `<tr><td>${nombreMap[a.enfermero_id] || '-'}</td><td>${a.fecha}</td><td>${a.hora_entrada || '-'}</td><td>${a.hora_salida || '-'}</td></tr>`;
+  });
+
+  // Certificaciones
+  const { data: certs } = await supabase
+    .from('certificaciones')
+    .select('*')
+    .order('fecha_vencimiento', { ascending: true });
+  const certBody = document.getElementById('adminCertBody');
+  certBody.innerHTML = '';
+  (certs || []).forEach(c => {
+    const link = c.archivo_url ? `<a href="${c.archivo_url}" target="_blank">Ver</a>` : '-';
+    certBody.innerHTML += `<tr><td>${nombreMap[c.enfermero_id] || '-'}</td><td>${c.nombre_certificacion}</td><td>${c.fecha_vencimiento || '-'}</td><td>${link}</td></tr>`;
+  });
+}
+
+// --- Al cargar la página, revisar si ya hay sesión iniciada ---
+loadSession();
+</script>
+
+</body>
+</html>
